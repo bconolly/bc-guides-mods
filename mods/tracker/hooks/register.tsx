@@ -5,7 +5,7 @@ import type { ArtifactRow, FileRow } from '../types'
 
 const PANE = 'tracker'
 const TITLE = 'Tracker'
-const ROOT = '/mnt/project-files'
+const CLOUD_ROOT = '/mnt/project-files'
 const SKIP = new Set(['source', 'node_modules', 'uploads', 'fonts', 'fontshim'])
 const MAX_DEPTH = 6
 const REFRESH_MS = 60_000
@@ -91,9 +91,16 @@ const walk = async (list: Lister, dir: string, rel: string, depth: number, out: 
   }
 }
 
-const refresh = async ($: EngineInterface) => {
+// The folder to list: the setting if given, else the cloud project folder if it
+// exists (cloud threads), else the session's working directory (local sessions).
+export const pickRoot = async (configured: string, exists: (path: string) => Promise<boolean>): Promise<string> => {
+  if (configured.trim() !== '') return configured.trim().replace(/\/+$/, '')
+  return (await exists(CLOUD_ROOT).catch(() => false)) ? CLOUD_ROOT : '.'
+}
+
+const refresh = async ($: EngineInterface, configured: string) => {
   const found: FileRow[] = []
-  await walk(path => $.fs.list(path), ROOT, '', 0, found)
+  await walk(path => $.fs.list(path), await pickRoot(configured, p => $.fs.exists(p)), '', 0, found)
   await update($, files, () => found)
   const result = await $.mcp.call('hearthbot', 'list_project_artifacts', { limit: 100 }).catch(() => undefined)
   const text = result?.content.map(c => ('text' in c && typeof c.text === 'string' ? c.text : '')).join('') ?? ''
@@ -108,25 +115,26 @@ const refresh = async ($: EngineInterface) => {
   await update($, checkedAt, () => Date.now())
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  const configured = typeof options.filesFolder === 'string' ? options.filesFolder : ''
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'tracker', description: 'Show project files and artifacts beside the chat' })
     void $.ui.open({ id: PANE, title: TITLE })
-    void refresh($)
-    $.clock.every(REFRESH_MS, () => void refresh($))
+    void refresh($, configured)
+    $.clock.every(REFRESH_MS, () => void refresh($, configured))
     return next(e)
   })
 
   on('command.run', { command: 'tracker' }, async $ => {
     await $.ui.open({ id: PANE, title: TITLE })
-    await refresh($)
+    await refresh($, configured)
     return { text: 'Tracker pane opened.' }
   })
 
   // A new file or artifact usually follows one of these; refresh straight after.
   on('tool.call', async ($, e, next) => {
     const ran = await next(e)
-    if (/^(Write|Artifact|Edit|Bash|mcp__remote-devices__device_commit_files)$/.test(e.tool)) void refresh($)
+    if (/^(Write|Artifact|Edit|Bash|mcp__remote-devices__device_commit_files)$/.test(e.tool)) void refresh($, configured)
     return ran
   }).catch(($, e, next) => next(e))
 
@@ -156,7 +164,7 @@ export const register: Register = on => {
         {logo}
         <Box flexDirection="row" gap={1}>
           <Text dimColor>{at ? `Checked ${formatWhen(at, now)}` : 'Checking...'}</Text>
-          <Button key="refresh" label="Refresh" onPress={() => void refresh($)} />
+          <Button key="refresh" label="Refresh" onPress={() => void refresh($, configured)} />
         </Box>
 
         <Box flexDirection="column">
@@ -190,7 +198,7 @@ export const register: Register = on => {
 
         <Box flexDirection="column">
           <Text bold>Artifacts ({arts.length})</Text>
-          {arts.length === 0 && <Text dimColor>No artifacts listed yet.</Text>}
+          {arts.length === 0 && <Text dimColor>No artifacts listed (the list is only available in Sidegigs cloud threads).</Text>}
           {arts.map(a => (
             <Box key={`a:${a.url}`} flexDirection="row" gap={1}>
               <Link href={a.url} label={a.title} />
