@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { formatSize, formatWhen, groupByFolder, parseArtifacts } from './register'
+import { formatSize, formatWhen, groupByFolder, parseArtifacts, pickRoot } from './register'
 
 const PANE = {
   plugin: 'tracker',
@@ -42,10 +42,18 @@ test('artifact list is read from the wrapped text, claude.ai links only', async 
   expect(parseArtifacts('nothing here').length).toBe(0)
 })
 
+test('the folder is the setting, else the cloud folder, else the session folder', async () => {
+  expect(await pickRoot('/Users/bc/files/', async () => false)).toBe('/Users/bc/files')
+  expect(await pickRoot('', async () => true)).toBe('/mnt/project-files')
+  expect(await pickRoot('  ', async () => false)).toBe('.')
+  expect(await pickRoot('', async () => { throw new Error('refused') })).toBe('.')
+})
+
 test('the pane shows both sections from the folder and the artifact list', async ($, on) => {
   on('command.register', () => ({ value: { command: 'tracker' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('fs.exists', () => ({ value: true }))
   on('fs.list', (_, e) => {
     const path = (e as { path?: string }).path
     if (path === '/mnt/project-files')

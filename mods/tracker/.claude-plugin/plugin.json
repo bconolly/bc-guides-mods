@@ -1,6 +1,6 @@
 {
   "name": "tracker",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pane listing Sidegigs project files and published artifacts",
   "license": "MIT",
   "types": "./types/index.d.ts",
@@ -14,5 +14,13 @@
     "files",
     "artifacts"
   ],
-  "icon": "./.claude-plugin/icon.png"
+  "icon": "./.claude-plugin/icon.png",
+  "userConfig": {
+    "filesFolder": {
+      "type": "string",
+      "title": "Files folder",
+      "description": "Folder the Files list reads. Leave empty to use the cloud project folder, or the session folder in a local session.",
+      "default": ""
+    }
+  }
 }

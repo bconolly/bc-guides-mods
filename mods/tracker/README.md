@@ -9,4 +9,11 @@ A pane beside the chat with two sections. Files lists everything in the project'
 /plugin install tracker@bc-guides-mods
 ```
 
-Licence: MIT. It reads the project folder `/mnt/project-files` and calls the project's artifact list, so it is written for the Sidegigs project.
+## Where it works
+
+Mods load in the desktop app's **Code tab** and the terminal, not in project threads.
+
+- **Files folder** (setting): the folder the Files list reads. Left empty, it uses `/mnt/project-files` in a cloud thread, or the session's folder in a local session. Change it in the plugin's settings.
+- **Artifacts** come from the project's artifact list, which is only available in Sidegigs cloud threads. Elsewhere that section stays empty.
+
+Licence: MIT.
